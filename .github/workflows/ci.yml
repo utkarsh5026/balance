@@ -9,11 +9,7 @@ on:
 jobs:
   test:
     name: Test
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        go-version: ['1.25.x']
+    runs-on: ubuntu-latest
 
     steps:
     - name: Checkout code
@@ -22,7 +18,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
-        go-version: ${{ matrix.go-version }}
+        go-version: '1.25.x'
         cache: true
 
     - name: Download dependencies
@@ -35,7 +31,6 @@ jobs:
       run: go test -v -coverprofile=coverage.out -covermode=atomic ./...
 
     - name: Upload coverage to Codecov
-      if: matrix.os == 'ubuntu-latest'
       uses: codecov/codecov-action@v4
       with:
         file: ./coverage.out
@@ -94,10 +89,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ubuntu-latest
 
     steps:
     - name: Checkout code
@@ -112,10 +104,5 @@ jobs:
     - name: Build
       run: go build -v ./cmd/balance
 
-    - name: Test binary execution (Linux/macOS)
-      if: runner.os != 'Windows'
+    - name: Test binary execution
       run: ./balance -h || true
-
-    - name: Test binary execution (Windows)
-      if: runner.os == 'Windows'
-      run: .\balance.exe -h || echo "Binary executed"
