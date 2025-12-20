@@ -1,6 +1,6 @@
 module github.com/utkarsh5026/balance
 
-go 1.25.1
+go 1.24.0
 
 require (
 	go.yaml.in/yaml/v2 v2.4.3
