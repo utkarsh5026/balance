@@ -95,7 +95,7 @@ func SaveCertificateToPEM(cert *Certificate, certFile, keyFile string) error {
 
 // saveCertificate writes the certificate data to a file in PEM format.
 func saveCertificate(cert *Certificate, certFile string) error {
-	certOut, err := os.Create(certFile)
+	certOut, err := os.OpenFile(certFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create certificate file: %w", err)
 	}
@@ -116,7 +116,7 @@ func saveCertificate(cert *Certificate, certFile string) error {
 // savePrimaryKey writes the RSA private key to a file in PEM format.
 // It expects the private key in the certificate to be of type *rsa.PrivateKey.
 func savePrimaryKey(cert *Certificate, keyfile string) error {
-	keyOut, err := os.Create(keyfile)
+	keyOut, err := os.OpenFile(keyfile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create key file: %w", err)
 	}
