@@ -60,7 +60,7 @@ func TestTCPProxyServer_HealthChecker_BasicIntegration(t *testing.T) {
 	defer proxy.Shutdown()
 
 	// Wait for listener to be ready
-	time.Sleep(50 * time.Millisecond)
+	proxy.WaitReady()
 
 	// Get proxy address
 	proxyAddr := proxy.listener.Addr().String()
@@ -132,7 +132,7 @@ func TestTCPProxyServer_HealthChecker_BackendFailure(t *testing.T) {
 	defer proxy.Shutdown()
 
 	// Wait for listener to be ready
-	time.Sleep(50 * time.Millisecond)
+	proxy.WaitReady()
 
 	// Verify both backends are healthy initially
 	node1 := proxy.pool.GetByName("backend1")
@@ -201,7 +201,7 @@ func TestTCPProxyServer_HealthChecker_PassiveChecks(t *testing.T) {
 	defer proxy.Shutdown()
 
 	// Wait for listener to be ready
-	time.Sleep(50 * time.Millisecond)
+	proxy.WaitReady()
 
 	node := proxy.pool.GetByName("backend1")
 	if !node.IsHealthy() {

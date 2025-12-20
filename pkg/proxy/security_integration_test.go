@@ -49,7 +49,7 @@ func TestProxyServer_SecurityManager_RateLimiting(t *testing.T) {
 	go proxy.Start()
 	defer proxy.Shutdown()
 
-	time.Sleep(100 * time.Millisecond)
+	proxy.WaitReady()
 
 	listener := proxy.listener
 	proxyAddr := listener.Addr().String()

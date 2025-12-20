@@ -27,9 +27,11 @@ type ProxyServer struct {
 	securityManager *security.SecurityManager
 	healthChecker   *health.Checker
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	conns  sync.Map
+	ctx       context.Context
+	cancel    context.CancelFunc
+	conns     sync.Map
+	ready     chan struct{} // Signals when listener is ready
+	readyOnce sync.Once
 
 	totalBytesRecieved atomic.Uint64
 	totalBytesSent     atomic.Uint64
@@ -65,6 +67,7 @@ func NewTCPServer(cfg *conf.Config) (*ProxyServer, error) {
 		healthChecker:   healthChecker,
 		ctx:             ctx,
 		cancel:          cancel,
+		ready:           make(chan struct{}),
 	}, nil
 }
 
@@ -109,6 +112,7 @@ func (s *ProxyServer) startTLS() error {
 
 	s.terminator = terminator
 	s.listener = terminator
+	s.readyOnce.Do(func() { close(s.ready) })
 
 	slog.Info("TLS proxy server started",
 		"listen", s.config.Listen,
@@ -125,6 +129,7 @@ func (s *ProxyServer) startRegularTCP() error {
 		return fmt.Errorf("failed to start listener: %w", err)
 	}
 	s.listener = ln
+	s.readyOnce.Do(func() { close(s.ready) })
 
 	slog.Info("proxy server started",
 		"listen", s.config.Listen,
@@ -245,6 +250,11 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 	})
 
 	wg.Wait()
+}
+
+// WaitReady blocks until the proxy server is ready to accept connections
+func (s *ProxyServer) WaitReady() {
+	<-s.ready
 }
 
 func (s *ProxyServer) Shutdown() error {

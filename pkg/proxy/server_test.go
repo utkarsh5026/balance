@@ -182,8 +182,8 @@ func TestProxyServer_StartAndShutdown(t *testing.T) {
 		errChan <- server.Start()
 	}()
 
-	// Give server time to start
-	time.Sleep(100 * time.Millisecond)
+	// Wait for server to be ready
+	server.WaitReady()
 
 	// Verify listener is created
 	if server.listener == nil {
@@ -218,7 +218,7 @@ func TestProxyServer_HandleConnection(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	// Get proxy address
@@ -280,7 +280,7 @@ func TestProxyServer_MultipleConnections(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	proxyAddr := server.listener.Addr().String()
@@ -352,7 +352,7 @@ func TestProxyServer_ConnectionTimeout(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	proxyAddr := server.listener.Addr().String()
@@ -385,7 +385,7 @@ func TestProxyServer_Shutdown_ClosesConnections(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 
 	proxyAddr := server.listener.Addr().String()
 
@@ -444,7 +444,7 @@ func TestProxyServer_LoadBalancing_RoundRobin(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	proxyAddr := server.listener.Addr().String()
@@ -488,7 +488,7 @@ func TestProxyServer_ContextCancellation(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 
 	// Cancel context
 	server.cancel()
@@ -519,7 +519,7 @@ func TestProxyServer_Statistics(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	proxyAddr := server.listener.Addr().String()
@@ -595,7 +595,7 @@ func TestProxyServer_ReadWriteDeadlines(t *testing.T) {
 	}
 
 	go server.Start()
-	time.Sleep(100 * time.Millisecond)
+	server.WaitReady()
 	defer server.Shutdown()
 
 	proxyAddr := server.listener.Addr().String()
