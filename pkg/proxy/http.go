@@ -28,6 +28,13 @@ const (
 	MaxHeaderBytes = 1 << 20 // 1 MB
 )
 
+type contextKey string
+
+const (
+	contextKeyStartTime    contextKey = "startTime"
+	contextKeySelectedNode contextKey = "selectedNode"
+)
+
 type HttpProxyServer struct {
 	config          *conf.Config
 	server          *http.Server
@@ -170,8 +177,8 @@ func (h *HttpProxyServer) handleRequest(w http.ResponseWriter, r *http.Request) 
 		Host:   selectedBackend.Address(),
 	}
 
-	ctx := context.WithValue(r.Context(), "startTime", startTime)
-	ctx = context.WithValue(ctx, "selectedNode", selectedBackend)
+	ctx := context.WithValue(r.Context(), contextKeyStartTime, startTime)
+	ctx = context.WithValue(ctx, contextKeySelectedNode, selectedBackend)
 	r = r.WithContext(ctx)
 
 	proxy := h.createReverseProxy(targetURL, selectedBackend, clientIP)
@@ -193,7 +200,7 @@ func (h *HttpProxyServer) createReverseProxy(target *url.URL, node *node.Node, c
 
 			// Record failure in health checker
 			if h.healthChecker != nil {
-				if startTime, ok := r.Context().Value("startTime").(time.Time); ok {
+				if startTime, ok := r.Context().Value(contextKeyStartTime).(time.Time); ok {
 					h.healthChecker.RecordRequest(node, false, time.Since(startTime))
 				} else {
 					h.healthChecker.RecordRequest(node, false, 0)
@@ -208,7 +215,7 @@ func (h *HttpProxyServer) createReverseProxy(target *url.URL, node *node.Node, c
 		ModifyResponse: func(resp *http.Response) error {
 			// Record success or failure based on status code
 			if h.healthChecker != nil {
-				if startTime, ok := resp.Request.Context().Value("startTime").(time.Time); ok {
+				if startTime, ok := resp.Request.Context().Value(contextKeyStartTime).(time.Time); ok {
 					responseTime := time.Since(startTime)
 					// 5xx errors are backend failures
 					success := resp.StatusCode < 500

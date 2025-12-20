@@ -81,9 +81,9 @@ func TestProxyServer_SecurityManager_RateLimiting(t *testing.T) {
 	// Set a short read deadline to detect if connection is rejected
 	conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 
-	_, err = conn.Write([]byte("test"))
 	// Connection might succeed but should be closed by the server due to rate limiting
 	// The server will close the connection after the rate limit check
+	_, _ = conn.Write([]byte("test"))
 }
 
 func TestProxyServer_SecurityManager_IPBlocklist(t *testing.T) {

@@ -222,10 +222,8 @@ func determineCheckType(cfg *conf.Config) health.NetworkType {
 }
 
 type Stats struct {
-	totalRequests      atomic.Int64
-	activeRequests     atomic.Int64
-	totalBytesReceived atomic.Int64
-	totalBytesSent     atomic.Int64
+	totalRequests  atomic.Int64
+	activeRequests atomic.Int64
 }
 
 func (s *Stats) OnRequestStart() {
