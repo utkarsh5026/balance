@@ -193,9 +193,12 @@ func (c *Checker) RecordRequest(n *node.Node, success bool, responseTime time.Du
 		return
 	}
 
-	nodeHealthy := c.passiveChecker.RecordFailure(n, nil)
-	if !nodeHealthy {
-		nh.RecordFailure()
+	shouldMarkUnhealthy := c.passiveChecker.RecordFailure(n, nil)
+	if shouldMarkUnhealthy {
+		// Mark unhealthy by forcing enough consecutive failures
+		for i := 0; i < nh.UnhealthyThreshold; i++ {
+			nh.RecordFailure()
+		}
 	}
 }
 func (c *Checker) performHealthChecks(ctx context.Context) {
