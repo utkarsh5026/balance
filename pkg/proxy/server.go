@@ -92,9 +92,11 @@ func (s *ProxyServer) Start() error {
 	}
 
 	var wg sync.WaitGroup
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		s.startAccepting()
-	})
+	}()
 
 	wg.Wait()
 	return nil
@@ -155,9 +157,11 @@ func (s *ProxyServer) startAccepting() {
 			}
 		}
 
-		wg.Go(func() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			s.handleConnection(conn)
-		})
+		}()
 	}
 }
 
@@ -225,7 +229,9 @@ func (s *ProxyServer) handleConnection(clientConn net.Conn) {
 func (s *ProxyServer) proxyData(client, backend net.Conn) {
 	var wg sync.WaitGroup
 
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		n, err := io.Copy(backend, client)
 		if err != nil {
 			slog.Error("error while proxying data", "error", err)
@@ -235,9 +241,11 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 		if tcpConn, ok := backend.(*net.TCPConn); ok {
 			tcpConn.CloseWrite()
 		}
-	})
+	}()
 
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		n, err := io.Copy(client, backend)
 		if err != nil {
 			slog.Error("error while proxying data", "error", err)
@@ -247,7 +255,7 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 		if tcpConn, ok := client.(*net.TCPConn); ok {
 			tcpConn.CloseWrite()
 		}
-	})
+	}()
 
 	wg.Wait()
 }
