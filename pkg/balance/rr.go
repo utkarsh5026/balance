@@ -30,7 +30,8 @@ func (r *RoundRobinBalancer) Select() (*node.Node, error) {
 	}
 
 	index := r.current.Add(1)
-	selected := healthy[int(index)%len(healthy)]
+	selectedIndex := index % uint64(len(healthy))
+	selected := healthy[selectedIndex]
 	return selected, nil
 }
 

@@ -245,7 +245,9 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 			slog.Error("error while proxying data", "error", err)
 		}
 
-		s.totalBytesSent.Add(uint64(n))
+		if n > 0 {
+			s.totalBytesSent.Add(uint64(n))
+		}
 		if tcpConn, ok := backend.(*net.TCPConn); ok {
 			if err := tcpConn.CloseWrite(); err != nil {
 				slog.Error("failed to close write side of backend connection", "error", err)
@@ -261,7 +263,9 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 			slog.Error("error while proxying data", "error", err)
 		}
 
-		s.totalBytesRecieved.Add(uint64(n))
+		if n > 0 {
+			s.totalBytesRecieved.Add(uint64(n))
+		}
 		if tcpConn, ok := client.(*net.TCPConn); ok {
 			if err := tcpConn.CloseWrite(); err != nil {
 				slog.Error("failed to close write side of client connection", "error", err)
@@ -293,7 +297,9 @@ func (s *ProxyServer) Shutdown() error {
 
 	s.conns.Range(func(key, value any) bool {
 		if conn, ok := key.(net.Conn); ok {
-			conn.Close()
+			if err := conn.Close(); err != nil {
+				slog.Error("failed to close connection during shutdown", "error", err)
+			}
 		}
 		return true
 	})

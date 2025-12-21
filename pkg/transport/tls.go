@@ -177,6 +177,10 @@ func (c *Config) Validate() error {
 		slog.Warn("TLS versions below 1.2 are considered insecure and not recommended")
 	}
 
+	if !c.PreferServerCipherSuites {
+		slog.Warn("PreferServerCipherSuites is disabled. For better security, consider enabling it to use server's cipher suite preferences")
+	}
+
 	return nil
 }
 

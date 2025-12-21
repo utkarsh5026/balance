@@ -3,6 +3,7 @@ package conf
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -43,6 +44,7 @@ type Config struct {
 }
 
 func Load(path string, fillWithDefault bool) (*Config, error) {
+	path = filepath.Clean(path)
 	data, error := os.ReadFile(path)
 	if error != nil {
 		return nil, error
