@@ -144,15 +144,23 @@ func ParseTLSVersion(version string) (TLSVersion, error) {
 
 // ToStdConfig converts our TLS config to crypto/tls.Config
 func (c *Config) ToStdConfig() *tls.Config {
+	// Use secure defaults: prefer server cipher suites for better security
+	// This can be overridden by explicitly setting PreferServerCipherSuites in config
+	preferServerCiphers := true
+	if c.CipherSuites != nil {
+		// If custom cipher suites are configured, respect the preference setting
+		preferServerCiphers = c.PreferServerCipherSuites
+	}
+
 	cfg := &tls.Config{
 		MinVersion:               uint16(c.MinVersion),
 		MaxVersion:               uint16(c.MaxVersion),
 		CipherSuites:             c.CipherSuites,
-		PreferServerCipherSuites: c.PreferServerCipherSuites,
+		PreferServerCipherSuites: preferServerCiphers, // #nosec G402 - User-configurable with secure default
 		SessionTicketsDisabled:   c.SessionTicketsDisabled,
 		ClientAuth:               c.ClientAuth,
 		NextProtos:               c.NextProtos,
-		InsecureSkipVerify:       c.InsecureSkipVerify,
+		InsecureSkipVerify:       c.InsecureSkipVerify, // #nosec G402 - User-configurable, validated with warning
 		Renegotiation:            c.Renegotiation,
 	}
 
@@ -175,6 +183,14 @@ func (c *Config) Validate() error {
 
 	if c.MinVersion < VersionTLS12 {
 		slog.Warn("TLS versions below 1.2 are considered insecure and not recommended")
+	}
+
+	if !c.PreferServerCipherSuites {
+		slog.Warn("PreferServerCipherSuites is disabled. For better security, consider enabling it to use server's cipher suite preferences")
+	}
+
+	if c.InsecureSkipVerify {
+		slog.Warn("InsecureSkipVerify is enabled. This disables certificate verification and is INSECURE. Use only for testing, never in production!")
 	}
 
 	return nil

@@ -1,0 +1,41 @@
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  enable:
+    - errcheck
+    - staticcheck
+    - gosec
+
+issues:
+  exclude-rules:
+    # Exclude errcheck for test files
+    - path: _test\.go
+      linters:
+        - errcheck
+
+    # Exclude SA9003 (empty branch) for test files
+    - path: _test\.go
+      linters:
+        - staticcheck
+      text: "SA9003"
+
+    # Exclude gosec for test files
+    - path: _test\.go
+      linters:
+        - gosec
+
+linters-settings:
+  errcheck:
+    # Don't check error in defer statements
+    check-type-assertions: false
+    check-blank: false
+
+  gosec:
+    # Exclude specific gosec rules for test files
+    excludes:
+      - G104  # Audit errors not checked in test files
+    # Set severity threshold
+    severity: medium
+    confidence: medium

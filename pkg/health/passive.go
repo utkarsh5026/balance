@@ -84,7 +84,7 @@ func (pc *passiveChecker) RecordSuccess(n *node.Node, responseTime time.Duration
 	t.buckets[t.bucketIdx].totalReq++
 }
 
-func (pc *passiveChecker) RecordFailure(n *node.Node, err error) (nodeHealthy bool) {
+func (pc *passiveChecker) RecordFailure(n *node.Node, err error) (shouldMarkUnhealthy bool) {
 	t := pc.getTracker(n)
 	t.mu.Lock()
 	defer t.mu.Unlock()

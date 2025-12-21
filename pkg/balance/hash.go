@@ -134,7 +134,7 @@ func (c *ConsistentHashBalancer) syncRing() {
 
 func (c *ConsistentHashBalancer) hash(key string) uint32 {
 	h := fnv.New32a()
-	h.Write([]byte(key))
+	_, _ = h.Write([]byte(key))
 	return h.Sum32()
 }
 

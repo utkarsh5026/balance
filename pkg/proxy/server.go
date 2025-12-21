@@ -27,9 +27,11 @@ type ProxyServer struct {
 	securityManager *security.SecurityManager
 	healthChecker   *health.Checker
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	conns  sync.Map
+	ctx       context.Context
+	cancel    context.CancelFunc
+	conns     sync.Map
+	ready     chan struct{} // Signals when listener is ready
+	readyOnce sync.Once
 
 	totalBytesRecieved atomic.Uint64
 	totalBytesSent     atomic.Uint64
@@ -65,6 +67,7 @@ func NewTCPServer(cfg *conf.Config) (*ProxyServer, error) {
 		healthChecker:   healthChecker,
 		ctx:             ctx,
 		cancel:          cancel,
+		ready:           make(chan struct{}),
 	}, nil
 }
 
@@ -89,9 +92,11 @@ func (s *ProxyServer) Start() error {
 	}
 
 	var wg sync.WaitGroup
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		s.startAccepting()
-	})
+	}()
 
 	wg.Wait()
 	return nil
@@ -109,6 +114,7 @@ func (s *ProxyServer) startTLS() error {
 
 	s.terminator = terminator
 	s.listener = terminator
+	s.readyOnce.Do(func() { close(s.ready) })
 
 	slog.Info("TLS proxy server started",
 		"listen", s.config.Listen,
@@ -125,6 +131,7 @@ func (s *ProxyServer) startRegularTCP() error {
 		return fmt.Errorf("failed to start listener: %w", err)
 	}
 	s.listener = ln
+	s.readyOnce.Do(func() { close(s.ready) })
 
 	slog.Info("proxy server started",
 		"listen", s.config.Listen,
@@ -150,9 +157,11 @@ func (s *ProxyServer) startAccepting() {
 			}
 		}
 
-		wg.Go(func() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			s.handleConnection(conn)
-		})
+		}()
 	}
 }
 
@@ -200,14 +209,22 @@ func (s *ProxyServer) handleConnection(clientConn net.Conn) {
 
 	if s.config.Timeouts.Read > 0 {
 		deadLine := time.Now().Add(s.config.Timeouts.Read)
-		clientConn.SetReadDeadline(deadLine)
-		backendConn.SetReadDeadline(deadLine)
+		if err := clientConn.SetReadDeadline(deadLine); err != nil {
+			slog.Error("failed to set read deadline on client connection", "error", err)
+		}
+		if err := backendConn.SetReadDeadline(deadLine); err != nil {
+			slog.Error("failed to set read deadline on backend connection", "error", err)
+		}
 	}
 
 	if s.config.Timeouts.Write > 0 {
 		deadLine := time.Now().Add(s.config.Timeouts.Write)
-		clientConn.SetWriteDeadline(deadLine)
-		backendConn.SetWriteDeadline(deadLine)
+		if err := clientConn.SetWriteDeadline(deadLine); err != nil {
+			slog.Error("failed to set write deadline on client connection", "error", err)
+		}
+		if err := backendConn.SetWriteDeadline(deadLine); err != nil {
+			slog.Error("failed to set write deadline on backend connection", "error", err)
+		}
 	}
 
 	s.proxyData(clientConn, backendConn)
@@ -220,31 +237,48 @@ func (s *ProxyServer) handleConnection(clientConn net.Conn) {
 func (s *ProxyServer) proxyData(client, backend net.Conn) {
 	var wg sync.WaitGroup
 
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		n, err := io.Copy(backend, client)
 		if err != nil {
 			slog.Error("error while proxying data", "error", err)
 		}
 
-		s.totalBytesSent.Add(uint64(n))
-		if tcpConn, ok := backend.(*net.TCPConn); ok {
-			tcpConn.CloseWrite()
+		if n > 0 {
+			s.totalBytesSent.Add(uint64(n))
 		}
-	})
+		if tcpConn, ok := backend.(*net.TCPConn); ok {
+			if err := tcpConn.CloseWrite(); err != nil {
+				slog.Error("failed to close write side of backend connection", "error", err)
+			}
+		}
+	}()
 
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		n, err := io.Copy(client, backend)
 		if err != nil {
 			slog.Error("error while proxying data", "error", err)
 		}
 
-		s.totalBytesRecieved.Add(uint64(n))
-		if tcpConn, ok := client.(*net.TCPConn); ok {
-			tcpConn.CloseWrite()
+		if n > 0 {
+			s.totalBytesRecieved.Add(uint64(n))
 		}
-	})
+		if tcpConn, ok := client.(*net.TCPConn); ok {
+			if err := tcpConn.CloseWrite(); err != nil {
+				slog.Error("failed to close write side of client connection", "error", err)
+			}
+		}
+	}()
 
 	wg.Wait()
+}
+
+// WaitReady blocks until the proxy server is ready to accept connections
+func (s *ProxyServer) WaitReady() {
+	<-s.ready
 }
 
 func (s *ProxyServer) Shutdown() error {
@@ -263,7 +297,9 @@ func (s *ProxyServer) Shutdown() error {
 
 	s.conns.Range(func(key, value any) bool {
 		if conn, ok := key.(net.Conn); ok {
-			conn.Close()
+			if err := conn.Close(); err != nil {
+				slog.Error("failed to close connection during shutdown", "error", err)
+			}
 		}
 		return true
 	})

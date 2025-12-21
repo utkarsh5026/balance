@@ -7,10 +7,10 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/utkarsh5026/balance/pkg/node"
-	"github.com/utkarsh5026/poolme/pool"
 )
 
 type NetworkType string
@@ -172,7 +172,12 @@ func (ac *activeChecker) checkHTTP(ctx context.Context, url string) (int, error)
 	if err != nil {
 		return 0, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func(Body io.ReadCloser) {
+		err := Body.Close()
+		if err != nil {
+			fmt.Println("error closing response body:", err)
+		}
+	}(resp.Body)
 
 	_, _ = io.Copy(io.Discard, resp.Body)
 	if slices.Contains(ac.expectedStatusCodes, resp.StatusCode) {
@@ -183,19 +188,24 @@ func (ac *activeChecker) checkHTTP(ctx context.Context, url string) (int, error)
 }
 
 func (ac *activeChecker) CheckMultiple(ctx context.Context, backends []*node.Node) ([]activeCheckResult, error) {
-	p := pool.NewWorkerPool[*node.Node, activeCheckResult]()
+	results := make([]activeCheckResult, len(backends))
+	var wg sync.WaitGroup
+	var mu sync.Mutex
 
-	results, err := p.Process(ctx, backends, func(ctx context.Context, backend *node.Node) (activeCheckResult, error) {
-		result := ac.Check(ctx, backend)
-		return result, nil
-	})
+	for i, backend := range backends {
+		wg.Add(1)
+		go func(idx int, n *node.Node) {
+			defer wg.Done()
 
-	// Context cancellation is expected behavior in health checking
-	// Return the partial results without treating it as an error
-	if err != nil && ctx.Err() == nil {
-		return results, fmt.Errorf("pool processing error: %w", err)
+			result := ac.Check(ctx, n)
+
+			mu.Lock()
+			results[idx] = result
+			mu.Unlock()
+		}(i, backend)
 	}
 
+	wg.Wait()
 	return results, nil
 }
 

@@ -157,7 +157,7 @@ func main() {
 		log.Printf("WebSocket endpoint enabled at /ws")
 	}
 
-	// Start server
+	// Start server with timeouts configured for security
 	addr := fmt.Sprintf(":%d", *port)
 	log.Printf("Starting HTTP backend server: %s on %s", *name, addr)
 	log.Printf("Health check: http://localhost%s/health", addr)
@@ -165,7 +165,16 @@ func main() {
 		log.Printf("WebSocket: ws://localhost%s/ws", addr)
 	}
 
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
 	}
 }
