@@ -209,14 +209,22 @@ func (s *ProxyServer) handleConnection(clientConn net.Conn) {
 
 	if s.config.Timeouts.Read > 0 {
 		deadLine := time.Now().Add(s.config.Timeouts.Read)
-		clientConn.SetReadDeadline(deadLine)
-		backendConn.SetReadDeadline(deadLine)
+		if err := clientConn.SetReadDeadline(deadLine); err != nil {
+			slog.Error("failed to set read deadline on client connection", "error", err)
+		}
+		if err := backendConn.SetReadDeadline(deadLine); err != nil {
+			slog.Error("failed to set read deadline on backend connection", "error", err)
+		}
 	}
 
 	if s.config.Timeouts.Write > 0 {
 		deadLine := time.Now().Add(s.config.Timeouts.Write)
-		clientConn.SetWriteDeadline(deadLine)
-		backendConn.SetWriteDeadline(deadLine)
+		if err := clientConn.SetWriteDeadline(deadLine); err != nil {
+			slog.Error("failed to set write deadline on client connection", "error", err)
+		}
+		if err := backendConn.SetWriteDeadline(deadLine); err != nil {
+			slog.Error("failed to set write deadline on backend connection", "error", err)
+		}
 	}
 
 	s.proxyData(clientConn, backendConn)
@@ -239,7 +247,9 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 
 		s.totalBytesSent.Add(uint64(n))
 		if tcpConn, ok := backend.(*net.TCPConn); ok {
-			tcpConn.CloseWrite()
+			if err := tcpConn.CloseWrite(); err != nil {
+				slog.Error("failed to close write side of backend connection", "error", err)
+			}
 		}
 	}()
 
@@ -253,7 +263,9 @@ func (s *ProxyServer) proxyData(client, backend net.Conn) {
 
 		s.totalBytesRecieved.Add(uint64(n))
 		if tcpConn, ok := client.(*net.TCPConn); ok {
-			tcpConn.CloseWrite()
+			if err := tcpConn.CloseWrite(); err != nil {
+				slog.Error("failed to close write side of client connection", "error", err)
+			}
 		}
 	}()
 
